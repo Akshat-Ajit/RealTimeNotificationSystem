@@ -1,0 +1,10 @@
+# Files Git should ignore because they are generated locally.
+# Source code stays tracked; build output and IDE settings stay out.
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates

@@ -1,0 +1,44 @@
+# Runs the complete backend stack: API, Redis queue, and SQL Server database.
+services:
+  api:
+    # Build the API image from the Dockerfile in this folder.
+    build: .
+    depends_on:
+      - redis
+      - sqlserver
+    environment:
+      # ASP.NET listens on 8080 inside the container.
+      ASPNETCORE_URLS: http://+:8080
+
+      # Inside Docker, service names become hostnames: sqlserver and redis.
+      ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=NotificationsDb;User Id=sa;Password=Your_strong_password123;TrustServerCertificate=True
+      ConnectionStrings__Redis: redis:6379
+
+      # Retry behavior for failed SignalR sends.
+      Retry__MaxAttempts: 3
+      Retry__BaseDelaySeconds: 2
+    ports:
+      # Maps your machine's localhost:8080 to the API container.
+      - "8080:8080"
+
+  redis:
+    # Redis stores the queue of notification ids.
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  sqlserver:
+    # SQL Server stores notification history/status permanently.
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Your_strong_password123
+    ports:
+      - "1433:1433"
+    volumes:
+      # Keeps SQL data even if the container is recreated.
+      - sqlserver-data:/var/opt/mssql
+
+volumes:
+  # Named Docker volume used by SQL Server.
+  sqlserver-data:

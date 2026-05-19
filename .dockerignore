@@ -1,0 +1,8 @@
+# Files Docker should not copy into the build context.
+# This keeps images smaller and avoids copying local build output.
+bin/
+obj/
+.git/
+.vs/
+.vscode/
+*.user

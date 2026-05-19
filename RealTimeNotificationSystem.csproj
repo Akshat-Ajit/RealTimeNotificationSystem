@@ -1,0 +1,24 @@
+<!-- Project file for the ASP.NET Core backend. It defines the .NET version and NuGet packages. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Target .NET 9 because the local SDK supports it and this is a new backend project. -->
+    <TargetFramework>net9.0</TargetFramework>
+
+    <!-- Nullable helps catch missing/null values at compile time. -->
+    <Nullable>enable</Nullable>
+
+    <!-- Implicit usings reduce repetitive using statements for common .NET namespaces. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- SQL/Date handling can need globalization support, so keep it enabled. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Microsoft.Data.SqlClient lets the app connect to SQL Server directly. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+
+    <!-- StackExchange.Redis is the Redis client used by the queue implementation. -->
+    <PackageReference Include="StackExchange.Redis" Version="2.8.16" />
+  </ItemGroup>
+</Project>

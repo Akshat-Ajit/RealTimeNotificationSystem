@@ -1,0 +1,289 @@
+<!--
+  Minimal test UI for the notification backend.
+  It calls POST /api/notifications and listens to the SignalR notificationReceived event.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Real Time Notifications</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #64748b;
+      --line: #d8dee9;
+      --primary: #2563eb;
+      --success: #15803d;
+      --danger: #b42318;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      width: min(920px, calc(100% - 32px));
+      margin: 32px auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 18px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--danger);
+    }
+
+    .dot.connected {
+      background: var(--success);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    button {
+      min-height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 16px;
+      background: var(--primary);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #475569;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      font: inherit;
+    }
+
+    .notification {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 12px;
+      background: #fbfdff;
+    }
+
+    .notification strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .meta {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    code {
+      background: #eef2f7;
+      border-radius: 4px;
+      padding: 2px 5px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Real Time Notification Tester</h1>
+    <p>
+      This page is a small client for testing the backend flow:
+      API -> SQL Server -> Redis queue -> Worker -> SignalR.
+    </p>
+
+    <section class="panel">
+      <div class="status">
+        <span id="connectionDot" class="dot"></span>
+        <span id="connectionText">Connecting to SignalR...</span>
+      </div>
+
+      <label for="userId">User Id</label>
+      <input id="userId" value="user-1">
+
+      <div class="actions">
+        <button id="signedInButton">Signed in successfully</button>
+        <button id="loggedOutButton" class="secondary">Logged out successfully</button>
+      </div>
+
+      <label for="customMessage">Custom notification message</label>
+      <input id="customMessage" value="Your profile changes were saved successfully.">
+      <div class="actions">
+        <button id="customButton">Send custom notification</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Received Notifications</h2>
+      <p>Listen for SignalR event <code>notificationReceived</code>.</p>
+      <div id="notifications"></div>
+    </section>
+  </main>
+
+  <!-- SignalR browser client. The backend still remains simple; this is only for local testing. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script>
+    const connectionDot = document.getElementById("connectionDot");
+    const connectionText = document.getElementById("connectionText");
+    const notifications = document.getElementById("notifications");
+    const userId = document.getElementById("userId");
+    const customMessage = document.getElementById("customMessage");
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl("/hubs/notifications")
+      .withAutomaticReconnect()
+      .build();
+
+    connection.on("notificationReceived", notification => {
+      addNotification(notification);
+    });
+
+    connection.onreconnecting(() => {
+      setConnectionState(false, "Reconnecting to SignalR...");
+    });
+
+    connection.onreconnected(() => {
+      setConnectionState(true, "Connected to SignalR");
+    });
+
+    connection.onclose(() => {
+      setConnectionState(false, "SignalR disconnected");
+    });
+
+    document.getElementById("signedInButton").addEventListener("click", () => {
+      sendNotification("Signed in successfully", "You signed in successfully.");
+    });
+
+    document.getElementById("loggedOutButton").addEventListener("click", () => {
+      sendNotification("Logged out successfully", "You logged out successfully.");
+    });
+
+    document.getElementById("customButton").addEventListener("click", () => {
+      sendNotification("Notification", customMessage.value);
+    });
+
+    startSignalR();
+
+    async function startSignalR() {
+      try {
+        await connection.start();
+        setConnectionState(true, "Connected to SignalR");
+      } catch (error) {
+        setConnectionState(false, "SignalR connection failed. Retrying...");
+        setTimeout(startSignalR, 2000);
+      }
+    }
+
+    async function sendNotification(title, message) {
+      const response = await fetch("/api/notifications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          userId: userId.value,
+          title,
+          message
+        })
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        addSystemMessage(`API request failed: ${error}`);
+      }
+    }
+
+    function setConnectionState(isConnected, text) {
+      connectionDot.classList.toggle("connected", isConnected);
+      connectionText.textContent = text;
+    }
+
+    function addNotification(notification) {
+      const item = document.createElement("article");
+      item.className = "notification";
+      item.innerHTML = `
+        <strong>${escapeHtml(notification.title)}</strong>
+        <div>${escapeHtml(notification.message)}</div>
+        <div class="meta">
+          User: ${escapeHtml(notification.userId)}
+          | Status: ${escapeHtml(notification.status)}
+          | Attempts: ${notification.attemptCount}
+        </div>
+      `;
+      notifications.prepend(item);
+    }
+
+    function addSystemMessage(message) {
+      addNotification({
+        title: "System message",
+        message,
+        userId: "browser",
+        status: "Failed",
+        attemptCount: 0
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
