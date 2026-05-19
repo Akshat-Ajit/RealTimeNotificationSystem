@@ -1,0 +1,91 @@
+# Build Results
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+*.so
+*.dylib
+
+# Visual Studio
+.vs/
+.vscode/
+*.sln.docstates
+*.user
+*.userosscache
+*.sln.locks
+*.suo
+
+# ReSharper
+.resharper
+.resharper.user
+*.resharper.user
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Local environment files
+appsettings.local.json
+appsettings.Development.json
+*.env
+.env
+.env.local
+
+# Runtime Data
+*.db
+*.sqlite
+*.sqlite3
+log/
+logs/
+
+# Dependencies
+packages/
+.paket/paket.exe
+
+# Node modules (if using any frontend tools)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# OS Files
+.DS_Store
+Thumbs.db
+.DS_Store?
+*.swp
+*.swo
+*~
+
+# IDE
+.idea/
+*.iml
+
+# Test Results
+TestResults/
+coverage/
+*.trx
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+
+# Rider
+.idea/
+*.sln.iml
+
+# macOS
+.AppleDouble
+.LSOverride
+
+# Windows
+*.lnk
+$RECYCLE.BIN/
+
+# Temporary files
+*.tmp
+*.bak
+*.cache
