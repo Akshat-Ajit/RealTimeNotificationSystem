@@ -10,10 +10,14 @@ public sealed class SqlNotificationRepository(IConfiguration configuration) : IN
 {
     private readonly string _connectionString = configuration.GetConnectionString("SqlServer")
         ?? throw new InvalidOperationException("Missing SQL Server connection string.");
+    private readonly bool _createDatabaseOnStartup = configuration.GetValue("Database:CreateDatabaseOnStartup", true);
 
     public async Task EnsureCreatedAsync(CancellationToken cancellationToken)
     {
-        await EnsureDatabaseCreatedAsync(cancellationToken);
+        if (_createDatabaseOnStartup)
+        {
+            await EnsureDatabaseCreatedAsync(cancellationToken);
+        }
 
         // For this learning project we create the table at startup instead of adding migrations.
         const string sql = """

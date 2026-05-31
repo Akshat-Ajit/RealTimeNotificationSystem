@@ -46,7 +46,7 @@ logs/
 packages/
 .paket/paket.exe
 
-# Node modules (if using any frontend tools)
+# Node modules
 node_modules/
 npm-debug.log
 yarn-error.log

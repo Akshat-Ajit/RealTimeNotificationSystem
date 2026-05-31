@@ -1,94 +1,146 @@
-# Real Time Notification System
+# Cloud-Hosted Real-Time Notification System
 
-A focused backend project that demonstrates a real-time notification pipeline using ASP.NET Core, SQL Server, Redis, SignalR, Docker, and retry handling.
+A distributed real-time notification backend built with ASP.NET Core, Azure App Service, Azure SQL Database, Azure Managed Redis, SignalR, Docker, and retry handling.
 
-The goal is intentionally simple:
+This project was built locally with Docker, then deployed and verified on Azure in the Central India region. The Azure demo resources were deleted after testing to stop ongoing credit usage.
 
-1. A client calls `POST /api/notifications`.
-2. The notification is saved in SQL Server.
-3. The notification id is pushed into a Redis queue.
-4. A background worker reads from Redis.
-5. The worker sends the notification to connected SignalR clients.
-6. Delivery status is persisted back to SQL Server.
-7. Failed delivery attempts are retried.
+## What It Does
 
-No Kafka, Kubernetes, microservice sprawl, or complex frontend. This project is a clean backend implementation of one complete notification flow.
+1. A client opens the browser test UI or calls `POST /api/notifications`.
+2. The ASP.NET Core API saves the notification in SQL.
+3. The API pushes the notification id into Redis.
+4. A background worker reads the queued notification id.
+5. The worker loads the notification from SQL.
+6. The worker sends a real-time SignalR event to connected clients.
+7. Delivery status is persisted back to SQL.
+8. Failed delivery attempts are retried.
 
-## Features
+The architecture stays intentionally focused: no Kafka, no Kubernetes, and no unnecessary microservice split.
 
-- Create notifications through a REST API.
-- Persist notifications in SQL Server.
-- Queue notification jobs in Redis.
-- Process queued jobs with an ASP.NET Core background worker.
-- Send real-time messages through SignalR.
-- Track notification status: `Pending`, `Queued`, `Processing`, `Delivered`, `Failed`.
-- Retry failed delivery attempts with a small increasing delay.
-- Run the full stack with Docker Compose.
+## Verified Azure Deployment
 
-## Tech Stack
+The project was deployed and tested with:
 
-- **ASP.NET Core 9**: Web API, dependency injection, hosted worker, SignalR.
-- **SQL Server**: Durable notification storage and status tracking.
-- **Redis**: Lightweight queue for notification job ids.
-- **SignalR**: Real-time delivery to connected clients.
-- **Docker Compose**: Local API, Redis, and SQL Server environment.
+- **Azure App Service** hosting the ASP.NET Core API, background worker, static test UI, and SignalR hub.
+- **Azure SQL Database** storing notification records and delivery status.
+- **Azure Managed Redis** acting as the Redis-compatible queue backend.
+- **SignalR** delivering real-time browser notifications.
+- **Docker Compose** retained for local development.
 
-## Architecture Flow
+Verified Central India test URL:
 
 ```text
-Client
+https://rt-notifications-akshatfree.azurewebsites.net
+```
+
+The URL was tested successfully with the browser UI:
+
+- `Signed in successfully`
+- `Logged out successfully`
+- Custom notification messages
+- SignalR `notificationReceived` events appearing live in the page
+
+After verification, the Azure resource group `rg-realtime-notifications` was deleted so App Service, Azure SQL, and Azure Managed Redis no longer consume Azure credit.
+
+## Cloud Architecture
+
+```text
+Browser / API Client
   |
   | POST /api/notifications
   v
-ASP.NET Core API
+Azure App Service
+  |  ASP.NET Core API
+  |  Background Worker
+  |  Static Test UI
+  |  SignalR Hub
   |
-  | 1. Save notification
+  | 1. Persist notification
   v
-SQL Server
+Azure SQL Database
   |
-  | 2. Push notification id
+  | 2. Queue notification id
   v
-Redis Queue
+Azure Managed Redis
   |
   | 3. Worker dequeues id
   v
-Background Worker
+Azure App Service Worker
   |
-  | 4. Load notification from SQL Server
-  | 5. Send real-time event
+  | 4. Send real-time event
   v
-SignalR Hub
-  |
-  v
-Connected Clients
+SignalR Clients
 ```
+
+## Local Docker Architecture
+
+Docker is used for local development only.
+
+```text
+Browser / API Client
+  |
+  v
+ASP.NET Core API Container
+  |
+  |-- SQL Server Container
+  |-- Redis Container
+  `-- SignalR Hub
+```
+
+## Features
+
+- REST endpoint for creating notifications.
+- SQL persistence for notification history and delivery status.
+- Redis-backed queue for asynchronous processing.
+- ASP.NET Core background worker for queue consumption.
+- SignalR real-time updates to connected browser clients.
+- Retry handling for failed delivery attempts.
+- Minimal browser UI for testing notification flow.
+- Docker Compose setup for local development.
+- Azure deployment and cleanup scripts.
+
+## Tech Stack
+
+- **ASP.NET Core 9**: Web API, hosted worker, dependency injection, SignalR.
+- **Azure App Service**: Cloud hosting for the API, worker, static UI, and SignalR hub.
+- **Azure SQL Database**: Cloud-hosted notification persistence.
+- **Azure Managed Redis**: Cloud-hosted Redis-compatible queue backend.
+- **SignalR**: Real-time browser updates.
+- **Docker Compose**: Local API, SQL Server, and Redis environment.
 
 ## Project Structure
 
 ```text
 .
 |-- Data/
-|   |-- DatabaseInitializer.cs        # Creates the Notifications table at startup
-|   |-- INotificationRepository.cs    # Persistence contract used by API and worker
-|   `-- SqlNotificationRepository.cs  # SQL Server implementation
+|   |-- DatabaseInitializer.cs
+|   |-- INotificationRepository.cs
+|   `-- SqlNotificationRepository.cs
+|-- deploy/
+|   `-- azure/
+|       |-- deploy-azure.ps1
+|       `-- cleanup-azure.ps1
 |-- Hubs/
-|   `-- NotificationHub.cs            # SignalR hub clients connect to
+|   `-- NotificationHub.cs
 |-- Notifications/
-|   |-- CreateNotificationRequest.cs  # Request body for creating notifications
-|   |-- Notification.cs               # Domain model saved in SQL Server
-|   |-- NotificationResponse.cs       # API and SignalR response shape
-|   `-- NotificationStatus.cs         # Central notification status constants
+|   |-- CreateNotificationRequest.cs
+|   |-- Notification.cs
+|   |-- NotificationResponse.cs
+|   `-- NotificationStatus.cs
 |-- Redis/
-|   |-- INotificationQueue.cs         # Queue contract
-|   |-- QueueOptions.cs               # Redis queue settings
-|   `-- RedisNotificationQueue.cs     # Redis list-based queue implementation
+|   |-- INotificationQueue.cs
+|   |-- QueueOptions.cs
+|   `-- RedisNotificationQueue.cs
 |-- Workers/
-|   |-- NotificationWorker.cs         # Reads queue, sends SignalR, updates status, retries
-|   `-- RetryOptions.cs               # Retry configuration
-|-- Program.cs                        # App startup, DI, endpoints, SignalR route
-|-- appsettings.json                  # Local configuration
-|-- Dockerfile                        # API container build
-`-- docker-compose.yml                # API + Redis + SQL Server
+|   |-- NotificationWorker.cs
+|   `-- RetryOptions.cs
+|-- wwwroot/
+|   `-- index.html
+|-- Program.cs
+|-- appsettings.json
+|-- appsettings.Production.json
+|-- Dockerfile
+`-- docker-compose.yml
 ```
 
 ## API Endpoints
@@ -97,14 +149,6 @@ Connected Clients
 
 ```http
 GET /health
-```
-
-Response:
-
-```json
-{
-  "status": "ok"
-}
 ```
 
 ### Create Notification
@@ -126,20 +170,6 @@ Request body:
 
 Successful response: `202 Accepted`
 
-```json
-{
-  "id": "notification-guid",
-  "userId": "user-1",
-  "title": "Hello",
-  "message": "This is a real-time notification.",
-  "status": "Pending",
-  "attemptCount": 0,
-  "lastError": null,
-  "createdAt": "2026-05-19T00:00:00+00:00",
-  "updatedAt": "2026-05-19T00:00:00+00:00"
-}
-```
-
 ### Get Notification By Id
 
 ```http
@@ -153,169 +183,115 @@ Use this endpoint to inspect whether a notification is `Queued`, `Processing`, `
 SignalR hub URL:
 
 ```text
-http://localhost:8080/hubs/notifications
+/hubs/notifications
 ```
 
-Clients should listen for this event:
+Clients listen for:
 
 ```text
 notificationReceived
 ```
 
-The event payload uses the same shape as `NotificationResponse`.
-
 ## Browser Test UI
 
-The project includes a small static test UI at:
+Local Docker:
 
 ```text
 http://localhost:8080
 ```
 
-Use it to send sample notifications such as:
+Azure App Service format:
 
-- `You signed in successfully.`
-- `You logged out successfully.`
-- Custom messages typed in the browser
+```text
+https://<your-app-name>.azurewebsites.net
+```
 
-The page connects to SignalR and shows incoming `notificationReceived` events in real time.
+The UI sends sample notifications and listens for real-time SignalR updates.
 
-## Running With Docker
+## Local Development With Docker
 
 Prerequisites:
 
 - Docker Desktop
 - Git
 
-After installing Docker Desktop on Windows, restart your terminal so the `docker`
-command is available from PowerShell or Command Prompt.
-
-If `docker` is still not recognized, add this folder to your Windows `Path`
-environment variable:
-
-```text
-C:\Program Files\Docker\Docker\resources\bin
-```
-
-To add it manually:
-
-1. Open **Start** and search for **Environment Variables**.
-2. Open **Edit the system environment variables**.
-3. Click **Environment Variables**.
-4. Under your user variables, select **Path**.
-5. Click **Edit**.
-6. Add:
-
-```text
-C:\Program Files\Docker\Docker\resources\bin
-```
-
-7. Save everything and restart your terminal.
-
-Verify Docker:
-
-```powershell
-docker --version
-docker compose version
-docker info
-```
-
-Start the full stack:
+Start the local stack:
 
 ```powershell
 docker compose up --build
 ```
 
-The API will be available at:
+Local URLs:
 
 ```text
-http://localhost:8080
+UI:       http://localhost:8080
+Health:   http://localhost:8080/health
+SignalR:  http://localhost:8080/hubs/notifications
+Redis:    localhost:6379
+SQL:      localhost:1433
 ```
 
-Open that URL in your browser to use the notification test UI.
-
-Redis will be available at:
-
-```text
-localhost:6379
-```
-
-SQL Server will be available at:
-
-```text
-localhost:1433
-```
-
-Default SQL Server credentials from `docker-compose.yml`:
-
-```text
-User Id: sa
-Password: Your_strong_password123
-Database: NotificationsDb
-```
-
-On the first run, SQL Server can take a little time to become ready. The API
-includes startup retry logic and creates the `NotificationsDb` database/table
-automatically.
-
-Useful Docker commands:
+Stop local containers:
 
 ```powershell
-docker compose ps
-docker compose logs -f api
 docker compose down
-docker compose up --build -d
 ```
 
-## Testing The API
+## Azure Deployment
 
-PowerShell:
+Deployment script:
+
+```text
+deploy/azure/deploy-azure.ps1
+```
+
+Cleanup script:
+
+```text
+deploy/azure/cleanup-azure.ps1
+```
+
+### Cost Warning
+
+This exact cloud architecture can consume Azure credit because it uses Azure SQL Database and Azure Managed Redis. After testing, delete the resource group:
 
 ```powershell
-Invoke-RestMethod `
-  -Method Post `
-  -Uri http://localhost:8080/api/notifications `
-  -ContentType "application/json" `
-  -Body '{"userId":"user-1","title":"Hello","message":"This is real time."}'
+.\deploy\azure\cleanup-azure.ps1
 ```
 
-curl:
+### Deploy
 
-```bash
-curl -X POST http://localhost:8080/api/notifications \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"user-1","title":"Hello","message":"This is real time."}'
+```powershell
+.\deploy\azure\deploy-azure.ps1 `
+  -ResourceGroup "rg-realtime-notifications" `
+  -Location "centralindia" `
+  -AppName "rt-notifications-api-yourname" `
+  -SqlServerName "sql-rt-notifications-yourname" `
+  -RedisName "redis-rt-notifications-yourname" `
+  -AllowPaidResources
 ```
 
-Health check:
+Names must be globally unique.
 
-```bash
-curl http://localhost:8080/health
+## Azure Configuration
+
+Azure secrets are supplied through App Service application settings:
+
+```text
+ASPNETCORE_ENVIRONMENT=Production
+ConnectionStrings__SqlServer=<Azure SQL connection string>
+ConnectionStrings__Redis=<Azure Managed Redis connection string>
+Database__CreateDatabaseOnStartup=false
+Queue__Name=notifications:queue
+Retry__MaxAttempts=3
+Retry__BaseDelaySeconds=2
 ```
 
-## Configuration
+The tested Azure Managed Redis connection string used this format:
 
-Local settings are stored in `appsettings.json`.
-
-Important values:
-
-```json
-{
-  "ConnectionStrings": {
-    "SqlServer": "Server=localhost,1433;Database=NotificationsDb;User Id=sa;Password=Your_strong_password123;TrustServerCertificate=True",
-    "Redis": "localhost:6379"
-  },
-  "Queue": {
-    "Name": "notifications:queue"
-  },
-  "Retry": {
-    "MaxAttempts": 3,
-    "BaseDelaySeconds": 2
-  }
-}
+```text
+redis-rt-notifications-xxxx.centralindia.redis.azure.net:10000,password=<key>,ssl=True,abortConnect=False
 ```
-
-When running through Docker Compose, these values are overridden by environment variables so the API can connect to the `redis` and `sqlserver` containers.
 
 ## Notification Status Lifecycle
 
@@ -337,26 +313,33 @@ Processing
 
 After the maximum retry count is reached, the notification remains `Failed`.
 
-## What This Project Intentionally Avoids
+## Resume / Portfolio Summary
 
-- Kafka
-- Kubernetes
-- Multiple microservices
-- Complex frontend
-- Authentication/authorization
-- Production-grade observability
-- Distributed tracing
+**Cloud-hosted distributed real-time notification system**
 
-Those can be added later, but this repository focuses on the core backend notification pipeline first.
+- Built an ASP.NET Core notification API deployed to Azure App Service.
+- Used Azure SQL Database for durable notification persistence and status tracking.
+- Used Azure Managed Redis as a Redis-compatible asynchronous queue.
+- Implemented SignalR real-time delivery to connected browser clients.
+- Added retry handling and status transitions for reliable delivery workflow.
+- Containerized the local development stack with Docker Compose.
+- Added Azure deployment and cleanup scripts to control cloud credit usage.
 
 ## Future Improvements
 
-- Add authentication and send notifications to specific users/groups.
-- Add integration tests with Testcontainers.
-- Add a small sample SignalR client.
-- Add dead-letter queue support after max retries.
+- Add authentication and send notifications to specific users or groups.
+- Add Azure Key Vault for secret management.
+- Add Azure Application Insights for observability.
+- Add GitHub Actions CI/CD deployment to Azure App Service.
+- Add Testcontainers-based integration tests.
+- Add a dead-letter queue after max retries.
 - Add pagination/filtering for notification history.
-- Move SQL schema creation to migrations for a larger production project.
+
+## References
+
+- [Azure App Service configuration](https://learn.microsoft.com/en-us/azure/app-service/configure-common?tabs=portal&view=vsmac-2022)
+- [Azure Managed Redis documentation](https://learn.microsoft.com/en-us/azure/redis/)
+- [Azure SQL connection strings with SqlClient](https://learn.microsoft.com/en-us/sql/connect/ado-net/connection-strings?view=sql-server-ver17)
 
 ## License
 
